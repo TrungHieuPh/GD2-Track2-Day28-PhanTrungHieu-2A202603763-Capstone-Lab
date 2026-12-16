@@ -2,7 +2,7 @@
 
 | Họ tên | MSSV | GitHub | Vai chính | Vai phụ |
 |---|---|---|---|---|
-| Phan Trung Hiếu | 2A202603763 | _(điền username GitHub)_ | Platform, Data, Gateway/Tools, Agent, Observability, Tích hợp | Báo cáo & Demo |
+| Phan Trung Hiếu | 2A202603763 | TrungHieuPh | Platform, Data, Gateway/Tools, Agent, Observability, Tích hợp | Báo cáo & Demo |
 
 *(Nếu làm theo nhóm nhiều thành viên, bổ sung các thành viên còn lại vào bảng trên cho khớp lịch sử commit/PR.)*
 

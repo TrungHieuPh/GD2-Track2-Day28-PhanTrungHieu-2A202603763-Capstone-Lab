@@ -7,7 +7,7 @@ Hệ thống được dựng trọn bộ bằng Docker Compose (`vin-day28`) g�
 ### Điểm khác biệt so với đặc tả gốc và lý do
 1. **MinIO (`minio/minio`, `minio/mc`):** Do MinIO đã xóa kho community khỏi Docker Hub (và khóa ẩn danh trên Quay.io), hệ thống sử dụng image fork cộng đồng đã ghim phiên bản `pgsty/minio:RELEASE.2026-08-04T00-00-00Z` và container khởi tạo `python:3.11-slim` chạy script S3 SigV4 thuần Python (`infra/minio/init_buckets.py`) theo đúng gợi ý trong `docs/SERVICES.md`.
 2. **Máy chủ Embedding (`vllm-embedding`):** Image `vllm/vllm-openai-cpu:v0.35.0` đã được kiểm chứng chạy thành công ở CP1 nhưng tiêu thụ ~2,5–3,5 GiB RAM (gây treo Docker Desktop WSL2 khi tổng RAM cấp cho WSL2 chỉ là 7,47 GiB và bật đủ 22 container). Đúng theo cho phép trong `docs/SERVICES.md`, dịch vụ `vllm-embedding` được thay bằng máy chủ `services/embed-server` (PyTorch CPU + Transformers) nạp **cùng mô hình cục bộ** `./models/paraphrase-multilingual-MiniLM-L12-v2` ở chế độ offline trên mạng nội bộ `models`, giữ nguyên giao thức OpenAI `/v1/embeddings`, alias `embed` và đúng **384 chiều**, giảm RAM xuống **~487 MiB** và thời gian khởi động từ ~144s xuống ~4s.
-3. **Tinh chỉnh RAM cho môi trường WSL2 7,47 GiB:** Hạ `AIRFLOW__WEBSERVER__WORKERS=1`, `AIRFLOW__SCHEDULER__PARSING_PROCESSES=1`, `AIRFLOW__CORE__PARALLELISM=4`, `kafka`/`connect` heap `384m`, `langfuse-web`/`worker` `NODE_OPTIONS=--max-old-space-size=768/512`, `clickhouse` `mem_limit: 1g`.
+3. **Tinh chỉnh RAM cho môi trường WSL2 7,47 GiB:** Hạ `AIRFLOW__WEBSERVER__WORKERS=1`, `AIRFLOW__SCHEDULER__PARSING_PROCESSES=1`, `AIRFLOW__CORE__PARALLELISM=4`, `kafka`/`connect` heap `384m`, `langfuse-web`/`worker` `NODE_OPTIONS=--max-old-space-size=1536/512` (`langfuse-web` ban đầu là 768, xem lỗi 11 ở mục 9), `clickhouse` `mem_limit: 1g`.
 4. **Định nghĩa `confirmed_total_vnd`:** Thống nhất tính trên các đơn hàng có `status IN ('confirmed', 'paid')` (không tính `draft`), ghi rõ trong `docs/GOLD-DEFINITION.md`, nhất quán giữa Gold, `serving.account_features`, `query_gold` và câu trả lời của agent.
 5. **Điểm cộng đã triển khai:** Nối trace giữa `agent-api` và `litellm` bằng chuẩn **W3C `traceparent`** (mỗi trace `agent-chat` trên Langfuse hiển thị cùng lúc cả span `CHAT`, `tool:*` và `litellm:agent-api`).
 
@@ -55,7 +55,7 @@ Chụp thực tế khi toàn bộ 22 service chạy nền đang `Up (healthy)` s
 | `prometheus` | healthy | 59.23 MiB / 512 MiB | 11.57% | 28106 |
 | `grafana` | healthy | 125.1 MiB / 512 MiB | 24.44% | 28105 |
 
-*(Bảng đo ngày 2026-12-15, trước khi `agent-api` gọi MCP qua gateway. Sau 3 lượt test ngày 2026-12-16, `litellm` dùng 943,2 MiB / 1,172 GiB (78,60%).)*
+*(Bảng đo ngày 2026-12-15, trước khi `agent-api` gọi MCP qua gateway. Sau 3 lượt test ngày 2026-12-16, `litellm` dùng 943,2 MiB / 1,172 GiB (78,60%). Giới hạn của `langfuse-web` sau đó được nâng từ 1 GiB lên 2 GiB.)*
 
 *(3 container init chạy một lần: `minio-init`, `register-cdc`, `airflow-init` đều `Exited (0)`.)*
 
@@ -114,6 +114,13 @@ Chi tiết lưu tại `evidence/cp6-obs.txt`:
 - **Thử nghiệm kích hoạt Alert thật:** Dừng container `pipeline` → alert `ScrapeDown{job="pipeline"}` chuyển trạng thái `pending` → khởi động lại `pipeline` → alert tự xóa sạch.
 - **Grafana (`127.0.0.1:28105`):** Provision tự động datasource Prometheus và dashboard `vin-day28-overview` gồm **14 panel** có dữ liệu thật.
 - **Langfuse (`127.0.0.1:28109`):** Khởi tạo headless org/project/keys qua biến môi trường; mỗi lượt `/chat` ghi nhận trace `agent-chat` kèm `sessionId=<user>:<thread_id>`, span `CHAT`, từng span `tool:*` và nối chung trace với `litellm:agent-api` qua header W3C `traceparent`.
+  Từ khi `agent-api` gọi công cụ qua gateway, LiteLLM ghi thêm trace riêng `litellm-call_mcp_tool` cho mỗi lượt gọi MCP; các trace này chưa được nối vào trace `agent-chat`, còn span `tool:*` vẫn nằm trong `agent-chat`.
+
+Ảnh chụp ngày 2026-12-16, sau 3 lượt test:
+
+![Dashboard Grafana](../evidence/cp6-grafana-dashboard.png)
+
+![Danh sách trace Langfuse](../evidence/cp6-langfuse-traces.png)
 
 ---
 
@@ -131,7 +138,7 @@ Bảng trên chốt ngày 2026-12-15. Đến hết 3 lượt test ngày 2026-12-
 
 ---
 
-## 9. Các lỗi thật đã gặp và cách xử lý (10 lỗi)
+## 9. Các lỗi thật đã gặp và cách xử lý (11 lỗi)
 
 1. **`minio/minio` và `minio/mc` báo `pull access denied` trên Docker Hub:** Nguyên nhân do MinIO đã xóa kho community khỏi Docker Hub và khóa Quay.io. Cách sửa: chuyển sang `pgsty/minio:RELEASE.2026-08-04T00-00-00Z` và thay `minio/mc` bằng script S3 SigV4 thuần Python (`infra/minio/init_buckets.py`).
 2. **`vllm-embedding` lỗi `max_model_len (512) > 128`:** `sentence_bert_config.json` của `paraphrase-multilingual-MiniLM-L12-v2` đặt `max_seq_length=128` dù `config.json` của BERT hỗ trợ `max_position_embeddings=512`. Cách sửa: bật `VLLM_ALLOW_LONG_MAX_MODEL_LEN=1`.
@@ -143,6 +150,7 @@ Bảng trên chốt ngày 2026-12-15. Đến hết 3 lượt test ngày 2026-12-
 8. **Docker Desktop WSL2 (7,47 GiB RAM) treo HTTP 500 khi bật đủ 22 container cùng lúc:** Riêng `vllm-openai-cpu` chiếm 2,5–3,5 GiB và `airflow-webserver` mặc định chạy 4 worker (~1,5 GiB). Cách sửa: chuyển `airflow-webserver` xuống 1 worker và thay `vllm-openai-cpu` bằng `services/embed-server` (PyTorch CPU offline, cùng mô hình 384 chiều, ~487 MiB RAM) → tổng RAM 22 container giảm xuống ~5,85 GiB, chạy ổn định.
 9. **`agent-api` gọi thẳng MCP server, bỏ qua LiteLLM `/mcp`:** Virtual key của agent chưa được cấp quyền MCP nên gateway trả danh sách công cụ rỗng, còn `verify_cp4.py` chỉ kiểm tra HTTP 200 nên không phát hiện. Cách sửa: cấp `object_permission.mcp_servers` trong `scripts/provision-litellm-keys.py`, chuyển `agent-api` sang gọi qua gateway, và kiểm tra đủ 8 công cụ cùng phân quyền trong `verify_cp4.py`.
 10. **Hai panel Grafana về chi phí và token không có số liệu thật:** Truy vấn dùng tên metric thiếu hậu tố `_total`. Cách sửa: đổi sang `litellm_spend_metric_total`, `litellm_input_tokens_metric_total`, `litellm_output_tokens_metric_total`.
+11. **`langfuse-web` tự khởi động lại khi mở giao diện:** Log báo `JavaScript heap out of memory` vì heap Node.js bị giới hạn 768 MB; `docker inspect` vẫn ghi `OOMKilled=false` do tiến trình tự thoát trước khi chạm `mem_limit`. Cách sửa: nâng `--max-old-space-size` lên 1536 và `mem_limit` lên 2 GiB trong `docker-compose.yml`.
 
 ---
 
@@ -150,7 +158,6 @@ Bảng trên chốt ngày 2026-12-15. Đến hết 3 lượt test ngày 2026-12-
 
 - Chưa kiểm chứng gVisor `runsc` thật (vì môi trường phát triển là Windows Docker Desktop; đã cứng hóa đầy đủ `runc` và tự động nhận `runsc` nếu chạy trên Linux có gVisor).
 - Chưa dựng profile mô hình LLM cục bộ (Qwen) do laptop không có đủ VRAM/RAM đồng thời với 22 container.
-- Chưa chụp ảnh màn hình giao diện Grafana và Langfuse bằng trình duyệt tự động; toàn bộ bằng chứng API, panel count (14), trace ID và danh sách observation đều được xuất tự động trong `evidence/cp6-obs.txt` (có thể mở `http://127.0.0.1:28105` và `http://127.0.0.1:28109` để chụp bổ sung trước khi nộp).
 - Chưa thực hiện thử nghiệm xóa sạch volume (`docker compose down -v`) từ đầu trên một máy Linux độc lập (đã chạy đầy đủ từng chặng idempotent và 3 lượt `make test` liên tiếp trên Windows Docker Desktop).
 
 ---

@@ -681,7 +681,7 @@ services:
     image: langfuse/langfuse:3.227.1
     profiles: ["observability"]
     restart: unless-stopped
-    mem_limit: 1g
+    mem_limit: 2g
     depends_on:
       postgres:
         condition: service_healthy
@@ -692,7 +692,7 @@ services:
       minio:
         condition: service_healthy
     environment: &langfuse-env
-      NODE_OPTIONS: "--max-old-space-size=768"
+      NODE_OPTIONS: "--max-old-space-size=1536"
       DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD}@postgres:5432/langfuse
       NEXTAUTH_URL: http://127.0.0.1:28109
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
