@@ -1,0 +1,30 @@
+=== CP7 Final Docker Stats (2026-12-15T17:46Z, 22 running services) ===
+NAME                            CPU %     MEM USAGE / LIMIT     MEM %
+vin-day28-clickhouse-1          8.45%     600MiB / 1GiB         58.59%
+vin-day28-langfuse-worker-1     2.37%     339.4MiB / 768MiB     44.19%
+vin-day28-langfuse-web-1        1.87%     893.1MiB / 1GiB       87.22%
+vin-day28-vllm-embedding-1      0.16%     487.2MiB / 1GiB       47.58%
+vin-day28-connect-1             1.32%     419.7MiB / 900MiB     46.63%
+vin-day28-litellm-1             1.23%     593.3MiB / 1.172GiB   49.44%
+vin-day28-airflow-scheduler-1   101.75%   670.3MiB / 900MiB     74.47%
+vin-day28-airflow-webserver-1   0.09%     429.4MiB / 900MiB     47.71%
+vin-day28-kafka-1               1.99%     235.7MiB / 800MiB     29.46%
+vin-day28-grafana-1             4.41%     125.1MiB / 512MiB     24.44%
+vin-day28-redis-1               0.68%     9.363MiB / 256MiB     3.66%
+vin-day28-prometheus-1          4.77%     59.23MiB / 512MiB     11.57%
+vin-day28-agent-api-1           0.20%     88.24MiB / 512MiB     17.23%
+vin-day28-mcp-knowledge-1       0.15%     44.96MiB / 384MiB     11.71%
+vin-day28-mcp-actions-1         15.85%    25.8MiB / 384MiB      6.72%
+vin-day28-mcp-data-1            14.57%    39.99MiB / 384MiB     10.41%
+vin-day28-research-agent-1      0.39%     41.34MiB / 384MiB     10.76%
+vin-day28-sandbox-runner-1      14.87%    37.89MiB / 384MiB     9.87%
+vin-day28-pipeline-1            0.16%     184.8MiB / 2GiB       9.02%
+vin-day28-qdrant-1              0.31%     90.52MiB / 1GiB       8.84%
+vin-day28-postgres-1            2.63%     143.8MiB / 1GiB       14.04%
+vin-day28-minio-1               4.61%     315.7MiB / 800MiB     39.46%
+
+=== LiteLLM Real Spend Summary ===
+     model      | calls | total_usd | in_tok | out_tok
+----------------+-------+-----------+--------+---------
+ openai/embed   |    26 |  0.000000 |   9451 |       0
+ openai/gpt-4.1 |   135 |  0.385258 | 231013 |   13900

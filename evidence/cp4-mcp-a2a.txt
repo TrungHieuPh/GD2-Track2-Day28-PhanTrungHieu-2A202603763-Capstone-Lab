@@ -1,0 +1,38 @@
+=== CP4 Gateway + MCP + RBAC + A2A Verification (2026-12-16T13:28:15.305080+00:00) ===
+[PASS] MCP tools/list exposes all 8 tools: tools=['describe_dataset', 'read_crm', 'read_erp', 'query_gold', 'get_lineage', 'search_documents', 'get_document', 'create_credit_request']
+[PASS] MCP rejects unauthenticated tools/call (401): HTTP 401
+[PASS] Direct MCP RBAC: viewer denied read_erp & create_credit_request (403), allowed read_crm: read_erp=403, create_credit_request=403, read_crm=200
+[PASS] MCP Knowledge Qdrant RBAC: viewer blocked from DOC-CREDIT-05, analyst allowed: viewer_blocked=True, analyst_ok=True
+[PASS] create_credit_request idempotent (2 calls -> same R-id, 1 DB row): id=R-261651483, call1={'request_id': 'R-261651483', 'account_id': 'C-1001', 'requested_vnd': 50000000, 'status': 'submitted', 'created': True, 'idempotent_replay': False}, call2={'request_id': 'R-261651483', 'account_id': 'C-1001', 'requested_vnd': 50000000, 'status': 'submitted', 'created': False, 'idempotent_replay': True}, db_rows=1
+[PASS] LiteLLM /mcp lists all 8 tools for the agent-api virtual key: count=8, missing=[]
+[PASS] LiteLLM /mcp forwards user JWT: analyst read_erp OK, viewer 403, missing JWT 401: analyst_rows=1, viewer="HTTPStatusError: Client error '403 Forbidden' for url 'http:", no_jwt="HTTPStatusError: Client error '401 Unauthorized' for url 'ht"
+[PASS] A2A agent card public & POST / requires A2A_TOKEN: card=HTTP 200, skills=1, noauth=HTTP 401
+[PASS] A2A research-agent completes task with cited Vietnamese answer: state=completed, sources=['DOC-CREDIT-02', 'DOC-CREDIT-01', 'DOC-CREDIT-06', 'DOC-ORDER-02'], answer='Trần hạn mức tín dụng tối đa theo từng phân khúc khách hàng như sau: Phân khúc SME là 400.000.000 VND (400 triệu VND), p'
+
+--- docker compose ps -a ---
+NAME                            IMAGE                                                                     COMMAND                   SERVICE             CREATED          STATUS                    PORTS
+vin-day28-agent-api-1           vin-day28-agent-api:latest                                                "uvicorn app:app --h…"    agent-api           54 seconds ago   Up 47 seconds (healthy)   127.0.0.1:28101->8000/tcp
+vin-day28-airflow-init-1        apache/airflow:2.11.1-python3.11                                          "/bin/bash -c 'set -…"    airflow-init        20 hours ago     Exited (0) 20 hours ago   
+vin-day28-airflow-scheduler-1   apache/airflow:2.11.1-python3.11                                          "/usr/bin/dumb-init …"    airflow-scheduler   20 hours ago     Up 18 minutes (healthy)   8080/tcp
+vin-day28-airflow-webserver-1   apache/airflow:2.11.1-python3.11                                          "/usr/bin/dumb-init …"    airflow-webserver   20 hours ago     Up 18 minutes (healthy)   127.0.0.1:28102->8080/tcp
+vin-day28-clickhouse-1          clickhouse/clickhouse-server:25.8.33.6-alpine                             "/entrypoint.sh"          clickhouse          20 hours ago     Up 18 minutes (healthy)   8123/tcp, 9000/tcp, 9009/tcp
+vin-day28-connect-1             quay.io/debezium/connect:3.2.0.Final                                      "/docker-entrypoint.…"    connect             20 hours ago     Up 18 minutes (healthy)   127.0.0.1:28115->8083/tcp
+vin-day28-grafana-1             grafana/grafana:12.1.1                                                    "/run.sh"                 grafana             21 hours ago     Up 18 minutes (healthy)   127.0.0.1:28105->3000/tcp
+vin-day28-kafka-1               apache/kafka:3.9.1                                                        "/__cacert_entrypoin…"    kafka               20 hours ago     Up 18 minutes (healthy)   9092/tcp
+vin-day28-langfuse-web-1        langfuse/langfuse:3.227.1                                                 "dumb-init -- ./web/…"    langfuse-web        20 hours ago     Up 17 minutes (healthy)   127.0.0.1:28109->3000/tcp
+vin-day28-langfuse-worker-1     langfuse/langfuse-worker:3.227.1                                          "dumb-init -- ./work…"    langfuse-worker     20 hours ago     Up 18 minutes (healthy)   3030/tcp
+vin-day28-litellm-1             ghcr.io/berriai/litellm:v1.111.0                                          "/app/docker-entrypo…"    litellm             20 hours ago     Up 18 minutes (healthy)   127.0.0.1:28108->4000/tcp
+vin-day28-mcp-actions-1         sha256:66620cab60f77255bc1e0421f7be887fe43d7ba140254d708088a7a37290cda6   "uvicorn app:app --h…"    mcp-actions         21 hours ago     Up 18 minutes (healthy)   127.0.0.1:28114->8000/tcp
+vin-day28-mcp-data-1            sha256:7f4728411964adf4f2c5a1cdaf5892f6c6e0aa5adee7048fe89780696a503c2d   "uvicorn app:app --h…"    mcp-data            21 hours ago     Up 18 minutes (healthy)   127.0.0.1:28112->8000/tcp
+vin-day28-mcp-knowledge-1       sha256:5c5904d0189f6a5fd4040d038629d5334402469b8a905e4d2ada3a4e0bbd8f1f   "uvicorn app:app --h…"    mcp-knowledge       21 hours ago     Up 18 minutes (healthy)   127.0.0.1:28113->8000/tcp
+vin-day28-minio-1               pgsty/minio:RELEASE.2026-08-04T00-00-00Z                                  "/usr/bin/docker-ent…"    minio               22 hours ago     Up 18 minutes (healthy)   127.0.0.1:28103->9000/tcp, 127.0.0.1:28104->9001/tcp
+vin-day28-minio-init-1          python:3.11-slim                                                          "python /init_bucket…"    minio-init          22 hours ago     Exited (0) 20 hours ago   
+vin-day28-pipeline-1            sha256:6d42c804bae8b90c6d65ee8b5c92f39157b58db2af713fd284696d57cb03a771   "uvicorn app:app --h…"    pipeline            21 hours ago     Up 18 minutes (healthy)   127.0.0.1:28116->8000/tcp
+vin-day28-postgres-1            pgvector/pgvector:pg16                                                    "docker-entrypoint.s…"    postgres            22 hours ago     Up 18 minutes (healthy)   5432/tcp
+vin-day28-prometheus-1          prom/prometheus:v3.5.0                                                    "/bin/sh -c 'sed \"s|…"   prometheus          21 hours ago     Up 18 minutes (healthy)   127.0.0.1:28106->9090/tcp
+vin-day28-qdrant-1              qdrant/qdrant:v1.20.3                                                     "./entrypoint.sh"         qdrant              22 hours ago     Up 18 minutes (healthy)   127.0.0.1:28107->6333/tcp
+vin-day28-redis-1               redis:7.2.11-alpine                                                       "docker-entrypoint.s…"    redis               21 hours ago     Up 18 minutes (healthy)   6379/tcp
+vin-day28-register-cdc-1        quay.io/debezium/connect:3.2.0.Final                                      "/bin/bash /register…"    register-cdc        21 hours ago     Exited (0) 20 hours ago   
+vin-day28-research-agent-1      sha256:aaf3b56a88bad50c257dcf8d904049b9b399d873784973fdacf47eb38305a530   "uvicorn app:app --h…"    research-agent      21 hours ago     Up 18 minutes (healthy)   127.0.0.1:28111->8000/tcp
+vin-day28-sandbox-runner-1      sha256:952efa1c7239c2c8c3f7c5309cd2d416dba93587ae8ee38d1d3d6a4b1c9f6265   "uvicorn app:app --h…"    sandbox-runner      21 hours ago     Up 18 minutes (healthy)   8000/tcp
+vin-day28-vllm-embedding-1      sha256:57aa25cd0b6ed6c2a1a9115237c10c6801e0941af206216bdd24cc9d2d2f055c   "uvicorn app:app --h…"    vllm-embedding      20 hours ago     Up 18 minutes (healthy)   8000/tcp
