@@ -1,0 +1,27 @@
+=== CP3 Lakehouse + Airflow + Qdrant Verification (2026-12-15T16:31:34.021364+00:00) ===
+[PASS] airflow initial cdc_lakehouse run: state=success, tasks={'cdc_to_bronze': 'success', 'bronze_to_silver': 'success', 'contract_check': 'success', 'silver_to_gold': 'success', 'publish': 'success'}
+[PASS] airflow initial docs_rag_pipeline run: state=success, tasks={'docs_bronze': 'success', 'docs_silver': 'success', 'docs_contract': 'success', 'docs_embed': 'success'}
+[PASS] initial Gold publication exists: gold_version=1, manifest={'gold_version': 1, 'region_summary_version': 1, 'published_at': '2026-12-15T16:31:42.480127+00:00', 'published_epoch': 1797352302.4801326, 'cdc_delay_seconds': 923.13, 'account_facts_rows': 220}
+[PASS] 1. source update -> gold_version increments & /facts/C-1002 updates: v1->v2, credit_vnd=371000000->373000000
+[PASS] 2a. cap violation -> contract_check failed, silver_to_gold upstream_failed, Gold unchanged: state=failed, tasks={'cdc_to_bronze': 'success', 'bronze_to_silver': 'success', 'contract_check': 'failed', 'silver_to_gold': 'upstream_failed', 'publish': 'upstream_failed'}, gold_v=2 (still 2), fact_credit=373000000, quarantine_fail_event=True
+[PASS] 2b. fix source -> DAG green & Gold publishes restored value: state=success, v2->v3, credit_vnd=371000000
+[PASS] 3. delete customer -> disappears from Gold: before_delete=HTTP 200, after_delete=HTTP 404
+[PASS] 4. replay bronze twice -> row count unchanged: bronze_rows=2748->2748, replay1={'changed': False, 'rows': 0, 'quarantined': 0}, replay2={'changed': False, 'rows': 0, 'quarantined': 0}
+[PASS] 5. Qdrant semantic search returns credit doc & enforces min_role filter: top_ids=['DOC-CREDIT-01', 'DOC-CREDIT-03', 'DOC-CREDIT-02'], roles=['viewer', 'viewer', 'viewer']
+[PASS] OpenLineage events recorded in MinIO: recent_events=20
+
+--- docker compose ps -a ---
+NAME                            IMAGE                                      COMMAND                  SERVICE             CREATED          STATUS                     PORTS
+vin-day28-airflow-init-1        apache/airflow:2.11.1-python3.11           "/bin/bash -c 'set -…"   airflow-init        3 minutes ago    Exited (0) 3 minutes ago   
+vin-day28-airflow-scheduler-1   apache/airflow:2.11.1-python3.11           "/usr/bin/dumb-init …"   airflow-scheduler   3 minutes ago    Up 3 minutes (healthy)     8080/tcp
+vin-day28-airflow-webserver-1   apache/airflow:2.11.1-python3.11           "/usr/bin/dumb-init …"   airflow-webserver   3 minutes ago    Up 3 minutes (healthy)     127.0.0.1:28102->8080/tcp
+vin-day28-connect-1             quay.io/debezium/connect:3.2.0.Final       "/docker-entrypoint.…"   connect             18 minutes ago   Up 18 minutes (healthy)    127.0.0.1:28115->8083/tcp
+vin-day28-kafka-1               apache/kafka:3.9.1                         "/__cacert_entrypoin…"   kafka               18 minutes ago   Up 18 minutes (healthy)    9092/tcp
+vin-day28-litellm-1             ghcr.io/berriai/litellm:v1.111.0           "/app/docker-entrypo…"   litellm             36 minutes ago   Up 26 minutes (healthy)    127.0.0.1:28108->4000/tcp
+vin-day28-minio-1               pgsty/minio:RELEASE.2026-08-04T00-00-00Z   "/usr/bin/docker-ent…"   minio               36 minutes ago   Up 36 minutes (healthy)    127.0.0.1:28103->9000/tcp, 127.0.0.1:28104->9001/tcp
+vin-day28-minio-init-1          python:3.11-slim                           "python /init_bucket…"   minio-init          36 minutes ago   Exited (0) 3 minutes ago   
+vin-day28-pipeline-1            vin-day28-pipeline:latest                  "uvicorn app:app --h…"   pipeline            3 minutes ago    Up 3 minutes (healthy)     127.0.0.1:28116->8000/tcp
+vin-day28-postgres-1            pgvector/pgvector:pg16                     "docker-entrypoint.s…"   postgres            36 minutes ago   Up 36 minutes (healthy)    5432/tcp
+vin-day28-qdrant-1              qdrant/qdrant:v1.20.3                      "./entrypoint.sh"        qdrant              36 minutes ago   Up 36 minutes (healthy)    127.0.0.1:28107->6333/tcp
+vin-day28-register-cdc-1        quay.io/debezium/connect:3.2.0.Final       "/bin/bash /register…"   register-cdc        18 minutes ago   Exited (0) 3 minutes ago   
+vin-day28-vllm-embedding-1      vllm/vllm-openai-cpu:v0.35.0               "vllm serve --model …"   vllm-embedding      32 minutes ago   Up 32 minutes (healthy)

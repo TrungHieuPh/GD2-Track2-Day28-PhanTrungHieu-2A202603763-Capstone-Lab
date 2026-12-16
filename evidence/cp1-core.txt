@@ -1,0 +1,26 @@
+=== CP1 Core Verification (2026-12-15T16:07:28.238924+00:00) ===
+[PASS] postgres pg_isready: /var/run/postgresql:5432 - accepting connections
+[PASS] postgres wal_level=logical: wal_level=logical
+[PASS] postgres pgvector extension: extension 'vector' installed in capstone
+[PASS] postgres 5 databases: agent,airflow,capstone,langfuse,litellm
+[PASS] postgres agent_app least-privilege (no UPDATE): ERROR:  permission denied for table credit_requests
+[PASS] minio health/live: HTTP 200
+[PASS] minio 3 buckets: statuses={'lake': 200, 'artifacts': 200, 'langfuse': 200}
+[PASS] qdrant rejects missing api-key: HTTP 401
+[PASS] qdrant accepts valid api-key: HTTP 200
+[PASS] litellm /health/liveliness: HTTP 200
+[PASS] litellm rejects bad key (401): HTTP 401
+[PASS] litellm virtual keys provisioned: agent-api & pipeline keys present
+[PASS] litellm chat alias `llm`: HTTP 200, reply='Chào bạn.'
+[PASS] litellm embed alias `embed` (384 dims): HTTP 200, dim=384
+[PASS] litellm spend/usage logged in DB: LiteLLM_SpendLogs rows=3
+[PASS] litellm /metrics/ has litellm_*: HTTP 200, bytes=130034
+
+--- docker compose ps -a ---
+NAME                         IMAGE                                      COMMAND                  SERVICE          CREATED          STATUS                        PORTS
+vin-day28-litellm-1          ghcr.io/berriai/litellm:v1.111.0           "/app/docker-entrypo…"   litellm          11 minutes ago   Up About a minute (healthy)   127.0.0.1:28108->4000/tcp
+vin-day28-minio-1            pgsty/minio:RELEASE.2026-08-04T00-00-00Z   "/usr/bin/docker-ent…"   minio            11 minutes ago   Up 11 minutes (healthy)       127.0.0.1:28103->9000/tcp, 127.0.0.1:28104->9001/tcp
+vin-day28-minio-init-1       python:3.11-slim                           "python /init_bucket…"   minio-init       11 minutes ago   Exited (0) 6 minutes ago      
+vin-day28-postgres-1         pgvector/pgvector:pg16                     "docker-entrypoint.s…"   postgres         11 minutes ago   Up 11 minutes (healthy)       5432/tcp
+vin-day28-qdrant-1           qdrant/qdrant:v1.20.3                      "./entrypoint.sh"        qdrant           11 minutes ago   Up 11 minutes (healthy)       127.0.0.1:28107->6333/tcp
+vin-day28-vllm-embedding-1   vllm/vllm-openai-cpu:v0.35.0               "vllm serve --model …"   vllm-embedding   6 minutes ago    Up 6 minutes (healthy)

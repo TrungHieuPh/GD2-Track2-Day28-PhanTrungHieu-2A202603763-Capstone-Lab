@@ -2,11 +2,15 @@
 .openrouter.env
 .llm.env
 *.env
+!.env.example
 *.pem
 *.key
 volumes/
+models/
+data/
 .work/
 __pycache__/
 *.pyc
+.pytest_cache/
 .venv/
 .DS_Store

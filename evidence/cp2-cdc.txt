@@ -1,0 +1,20 @@
+=== CP2 Data & CDC Verification (2026-12-15T16:16:05.585952+00:00) ===
+[PASS] seed generator deterministic (2 runs identical SHA-256): seed.sql=d847391d0c7a8e69..., documents.json=4e22ba1146deed71...
+[PASS] postgres seeded counts (>=200 acc, >=2000 ord, >=300 req): accounts=220, orders=2200, credit_requests=320
+[PASS] postgres accounts respect segment caps: violations=0
+[PASS] policy documents (>=40, min_role=analyst, DOC-VENDOR-07): count=44, has_analyst=True, has_DOC-VENDOR-07=True
+[PASS] debezium connector vin-pg-cdc RUNNING: HTTP 200, connector=RUNNING, task0=RUNNING
+[PASS] kafka 3 vin.* topics snapshot complete: offsets={'vin.crm.accounts': 220, 'vin.erp.orders': 2200, 'vin.erp.credit_requests': 320}
+[PASS] live CDC update captured in Kafka: op=u, id=C-1001, credit_vnd=7188000000->7189000000 in 3.15s
+
+--- docker compose ps -a ---
+NAME                         IMAGE                                      COMMAND                  SERVICE          CREATED              STATUS                          PORTS
+vin-day28-connect-1          quay.io/debezium/connect:3.2.0.Final       "/docker-entrypoint.…"   connect          About a minute ago   Up About a minute (healthy)     127.0.0.1:28115->8083/tcp
+vin-day28-kafka-1            apache/kafka:3.9.1                         "/__cacert_entrypoin…"   kafka            About a minute ago   Up About a minute (healthy)     9092/tcp
+vin-day28-litellm-1          ghcr.io/berriai/litellm:v1.111.0           "/app/docker-entrypo…"   litellm          19 minutes ago       Up 9 minutes (healthy)          127.0.0.1:28108->4000/tcp
+vin-day28-minio-1            pgsty/minio:RELEASE.2026-08-04T00-00-00Z   "/usr/bin/docker-ent…"   minio            19 minutes ago       Up 19 minutes (healthy)         127.0.0.1:28103->9000/tcp, 127.0.0.1:28104->9001/tcp
+vin-day28-minio-init-1       python:3.11-slim                           "python /init_bucket…"   minio-init       19 minutes ago       Exited (0) About a minute ago   
+vin-day28-postgres-1         pgvector/pgvector:pg16                     "docker-entrypoint.s…"   postgres         19 minutes ago       Up 19 minutes (healthy)         5432/tcp
+vin-day28-qdrant-1           qdrant/qdrant:v1.20.3                      "./entrypoint.sh"        qdrant           19 minutes ago       Up 19 minutes (healthy)         127.0.0.1:28107->6333/tcp
+vin-day28-register-cdc-1     quay.io/debezium/connect:3.2.0.Final       "/bin/bash /register…"   register-cdc     About a minute ago   Exited (0) 49 seconds ago       
+vin-day28-vllm-embedding-1   vllm/vllm-openai-cpu:v0.35.0               "vllm serve --model …"   vllm-embedding   15 minutes ago       Up 15 minutes (healthy)

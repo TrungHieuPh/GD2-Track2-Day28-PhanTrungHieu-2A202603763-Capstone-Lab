@@ -1,0 +1,65 @@
+groups:
+  - name: day28_slo_recording
+    interval: 10s
+    rules:
+      - record: day28:agent_availability_1h
+        expr: >-
+          (sum(increase(day28_agent_chats_total{outcome!="error"}[1h])) or vector(1))
+          / clamp_min(sum(increase(day28_agent_chats_total[1h])) or vector(1), 1)
+
+      - record: day28:agent_latency_p95_5m
+        expr: >-
+          histogram_quantile(
+            0.95,
+            sum(rate(day28_agent_chat_seconds_bucket[5m])) by (le)
+          )
+
+  - name: day28_slo_alerts
+    interval: 10s
+    rules:
+      - alert: AgentAvailabilityLow
+        expr: >-
+          day28:agent_availability_1h < 0.99
+          and sum(increase(day28_agent_chats_total[1h])) >= 10
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Agent chat 1h availability below 99%"
+
+      - alert: AgentLatencyHigh
+        expr: >-
+          day28:agent_latency_p95_5m > 20
+          and sum(increase(day28_agent_chats_total[5m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent chat p95 latency exceeded 20s"
+
+      - alert: PipelineStalled
+        expr: >-
+          absent(day28_pipeline_steps_total{step="bronze",outcome="ok"})
+          or sum(increase(day28_pipeline_steps_total{step="bronze",outcome="ok"}[15m])) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pipeline bronze heartbeat missing for 15m (does not fire on idle Gold)"
+
+      - alert: PipelineErrors
+        expr: >-
+          sum(increase(day28_pipeline_steps_total{outcome=~"error|failed"}[10m])) > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pipeline step reported error or contract failure in the last 10m"
+
+      - alert: ScrapeDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus target {{ $labels.job }} is down"
